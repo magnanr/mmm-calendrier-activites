@@ -96,13 +96,14 @@ const URL_INSCRIPTION_MEMBRES = 'https://www.moucheurs-mtl-metro.org/fr/evenemen
 
 const TODAY = new Date().toISOString().slice(0, 10);
 
-// Les activités à compter de janvier 2027 restent cachées sur la page publique
-// jusqu'au 20 novembre 2026 (demande CA — révélation contrôlée du calendrier
-// d'hiver). Purement côté client : rien à modifier après cette date, l'affichage
-// se débloque tout seul dès que TODAY atteint DATE_REVELATION. Aucun effet sur
-// la page admin, qui continue d'afficher toutes les activités.
-const DATE_REVELATION = '2026-11-20';
-const DATE_MASQUEE_AVANT = '2027-01-01';
+// Fenêtre d'affichage de la page publique (demande CA, novembre 2026) : seules les
+// activités qui commencent entre AFFICHAGE_DEBUT et AFFICHAGE_FIN (inclusivement)
+// sont montrées — novembre-décembre 2026 et la première moitié de 2027. Les séances
+// supplémentaires hors fenêtre sont aussi retirées. Pour élargir la saison, changer
+// ces deux dates. Aucun effet sur la page admin, qui affiche toutes les activités.
+const AFFICHAGE_DEBUT = '2026-11-01';
+const AFFICHAGE_FIN   = '2027-06-30';
+const dansFenetre = d => d >= AFFICHAGE_DEBUT && d <= AFFICHAGE_FIN;
 
 let CATEGORIES = [];
 let CAT_BY_KEY = {};
@@ -157,7 +158,7 @@ function parseDatesSupplementaires(raw){
 function blocsDe(e){
   const blocs = [{ start: e.start, end: e.end, lieu: e.lieu }];
   (e.extra || []).forEach(s => blocs.push({ start: s.date, end: s.date, lieu: s.endroit || e.lieu }));
-  return blocs;
+  return blocs.filter(b => dansFenetre(b.start));
 }
 
 async function chargerEtat(){
@@ -168,9 +169,6 @@ async function chargerEtat(){
     CATEGORIES = etat.categories.map(c => ({ key: c.nom, color: c.couleur }));
     CAT_BY_KEY = Object.fromEntries(CATEGORIES.map(c => [c.key, c]));
     EVENTS = etat.activites.map(a => ({ id: a.id, text: a.titre, category: a.categorie, start: a.date_debut, end: a.date_fin, lieu: a.endroit || '', extra: parseDatesSupplementaires(a.dates_supplementaires), membres: Number(a.membres_seulement) === 1 }));
-    if (TODAY < DATE_REVELATION) {
-      EVENTS = EVENTS.filter(e => e.start < DATE_MASQUEE_AVANT);
-    }
     CATEGORIES.forEach(c => activeFilters.add(c.key));
     document.getElementById('loadErrorBanner').style.display = 'none';
     renderFilters();
